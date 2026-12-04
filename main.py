@@ -11,7 +11,8 @@ def fail(msg):
     sys.exit(1)
 
 def main():
-    src_path = "entry.png"
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    src_path = os.path.join(base_dir, "entry.png")
     if not os.path.exists(src_path):
         fail("entry.png not found beside main.py")
 
