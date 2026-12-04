@@ -1,33 +1,57 @@
 import os
-import struct
 import sys
+import struct
+import zlib
+
+MAX_SIZE = 1048576
+PNG_SIG = b"\x89PNG\r\n\x1a\n"
+
+def fail(msg):
+    sys.stderr.write(f"Error: {msg}\n")
+    sys.exit(1)
 
 def main():
-    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    src = "entry.png"
+    src_path = "entry.png"
+    if not os.path.exists(src_path):
+        fail("entry.png not found beside main.py")
 
-    if not os.path.exists(src):
-        sys.exit(1)
+    size = os.path.getsize(src_path)
+    if size > MAX_SIZE:
+        fail(f"entry.png size ({size} bytes) exceeds MAX_SIZE ({MAX_SIZE} bytes)")
 
-    size = os.path.getsize(src)
-    if size > 1048576:
-        sys.exit(1)
-
-    os.makedirs(output_dir, exist_ok=True)
-    dst = os.path.join(output_dir, "entry.png")
-
-    with open(src, "rb") as f:
+    with open(src_path, "rb") as f:
         data = f.read()
 
-    with open(dst, "wb") as f:
+    if len(data) < 8 or not data.startswith(PNG_SIG):
+        fail("Invalid PNG signature")
+
+    # IEND trailer check
+    iend_crc = struct.pack(">I", zlib.crc32(b"IEND") & 0xFFFFFFFF)
+    expected_trailer = b"\x00\x00\x00\x00IEND" + iend_crc
+    if len(data) < 12 or data[-12:] != expected_trailer:
+        fail("Invalid IEND trailer or CRC")
+
+    # Read dimensions from IHDR chunk (bytes 16-24)
+    # PNG format: 8-byte sig + 4-byte length ('IHDR') + 4-byte chunk type + 13-byte data + ...
+    # Actually, IHDR starts at offset 8 (length=13, type=IHDR), width is at offset 16-20, height at 20-24.
+    if len(data) < 24:
+        fail("PNG file too short to contain IHDR dimensions")
+    width = struct.unpack(">I", data[16:20])[0]
+    height = struct.unpack(">I", data[20:24])[0]
+
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, "entry.png")
+
+    with open(out_path, "wb") as f:
         f.write(data)
 
-    # Read PNG dimensions from IHDR chunk
-    # PNG signature: 8 bytes, then 4 bytes length, 4 bytes type ('IHDR'), then width/height
-    if len(data) >= 24 and data[12:16] == b"IHDR":
-        width, height = struct.unpack(">II", data[16:24])
-    else:
-        width, height = 0, 0
+    if not os.path.exists(out_path):
+        fail("Failed to write entry.png to output directory")
+
+    out_size = os.path.getsize(out_path)
+    if out_size != size:
+        fail(f"Destination size mismatch: wrote {out_size} bytes, expected {size} bytes")
 
     print(f"Copied {size} bytes")
     print(f"Dimensions: {width}x{height}")
