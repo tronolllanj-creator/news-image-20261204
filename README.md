@@ -7,13 +7,22 @@ A program that writes one image summing up Friday 4 December 2026 world news.
 
 ## How to Run
 
+Execute the main script to generate the output:
+
 ```bash
-# Run the generator (respects MAKEFUN_OUTPUT_DIR if set)
 python3 main.py
 ```
 
-If the `MAKEFUN_OUTPUT_DIR` environment variable is set, the generated image is copied to `$MAKEFUN_OUTPUT_DIR/image.png`. Otherwise, it is written to the current working directory as `image.png`.
+To specify a custom output directory, set the `MAKEFUN_OUTPUT_DIR` environment variable:
 
+```bash
+MAKEFUN_OUTPUT_DIR=./custom_output python3 main.py
+```
+
+### Constraints & Guarantees
+- **Determinism:** Running the script multiple times produces byte-identical output files.
+- **Gate Limits:** Generated PNG images will not exceed 1 MiB in file size and must be at most 1024x1024 pixels.
+- **Environment:** No network access is permitted at runtime.
 ## What the Image Shows
 
 The generated image summarizes the following 12 world news stories from December 4, 2026:
